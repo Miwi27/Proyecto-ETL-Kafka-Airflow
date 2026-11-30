@@ -3,10 +3,10 @@
 ## Fase 1: Infraestructura y configuración base
 *Objetivo: Tener listos los archivos de entorno y levantar los servicios base en Docker.*
 
-* [ ] **1.1. Rellenar `.gitignore`:** Añadir `.env`, `.venv/`, `__pycache__/`, `*.pyc` y `airflow/logs/` para no subir archivos temporales ni credenciales.
-* [ ] **1.2. Rellenar `.env`:** Definir credenciales de PostgreSQL (`etl_warehouse` y `airflow_db`), brokers y topics de Kafka (`tag_events` y `tag_errors`), y usuario/contraseña de Grafana.
-* [ ] **1.3. Configurar `docker-compose.yml` (bloque 1 — Infraestructura):** Añadir los servicios de **PostgreSQL**, **Kafka** (en modo KRaft, sin necesidad de Zookeeper) y **Grafana**, montando la carpeta `sql/` en Postgres para que ejecute `01_init_schemas.sql` al arrancar por primera vez.
-* [ ] **1.4. Verificación Fase 1:** Levantar con `docker compose up -d` y comprobar que Postgres, Kafka y Grafana arrancan sin errores.
+* [X] **1.1. Rellenar `.gitignore`:** Añadir `.env`, `.venv/`, `__pycache__/`, `*.pyc` y `airflow/logs/` para no subir archivos temporales ni credenciales.
+* [X] **1.2. Rellenar `.env`:** Definir credenciales de PostgreSQL (`etl_warehouse` y `airflow_db`), brokers y topics de Kafka (`tag_events` y `tag_errors`), y usuario/contraseña de Grafana.
+* [X] **1.3. Configurar `docker-compose.yml` (bloque 1 — Infraestructura):** Añadir los servicios de **PostgreSQL**, **Kafka** (en modo KRaft, sin necesidad de Zookeeper) y **Grafana**, montando la carpeta `sql/` en Postgres para que ejecute `00_init_databases.sql` y `01_init_schemas.sql` al arrancar por primera vez.
+* [X] **1.4. Verificación Fase 1:** Levantar con `docker compose up -d` y comprobar que Postgres, Kafka y Grafana arrancan sin errores.
 
 ---
 
