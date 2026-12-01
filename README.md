@@ -54,3 +54,27 @@ Los scripts SQL de creación de bases de datos (`sql/00_init_databases.sql`) y e
 ```bash
 cat sql/01_init_schemas.sql | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
+
+## Fase 3: Simulación en tiempo real — Productor (`producer/generator.py`)
+
+El productor lee de forma continua `producer/clickstream.csv` (separado por `;`), genera nuevos `tag_id` incrementales y asigna fechas recientes para simular actividad en el stream.
+
+### Comportamiento del productor
+- **Broker y topic:** publica en el topic `tag_events` usando el broker configurado en `KAFKA_BOOTSTRAP_SERVERS` (por defecto `localhost:29092` desde el host o `kafka:9092` dentro de la red Docker), con clave basada en `country`.
+- **Simulación de datos y errores:** en un porcentaje configurable (`ERROR_RATE`, por defecto `0.15`), inyecta anomalías intencionales (`click_count` negativo o no numérico, `date_tag` inválida, país vacío/no válido o campos omitidos) para probar posteriormente la validación y el enrutamiento a errores (`tag_errors`).
+- **Eventos con 0 clics:** se envían al stream de ingesta para que las capas posteriores decidan cómo tratarlos (`raw` vs. regla `click_count > 0` en `clean`).
+
+### Dependencias y ejecución local (`producer/requirements.txt`)
+Se utiliza `kafka-python-ng` por compatibilidad con versiones modernas de Python:
+
+```bash
+pip install -r .\producer\requirements.txt
+$env:KAFKA_BOOTSTRAP_SERVERS="localhost:29092"
+python .\producer\generator.py
+```
+
+Variables opcionales soportadas por el script:
+- `SAMPLE_DATA_PATH`: ruta al CSV de entrada (por defecto `producer/clickstream.csv`).
+- `KAFKA_TOPIC_EVENTS`: nombre del topic destino (por defecto `tag_events`).
+- `ERROR_RATE`: proporción de mensajes con error inyectado (por defecto `0.15`).
+- `SLEEP_SECONDS`: pausa entre mensajes en segundos (por defecto `1.0`).

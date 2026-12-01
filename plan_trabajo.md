@@ -28,8 +28,8 @@
 ## Fase 3: Simulación Streaming — Producer y Consumers
 *Objetivo: Generar eventos en directo con errores aleatorios y separarlos en tiempo real hacia Postgres.*
 
-* [ ] **3.1. Preparar `producer/sample_data.csv`:** Guardar las filas de ejemplo (y ampliar algunas más para tener variedad de fechas, colores y países).
-* [ ] **3.2. Programar `producer/generator.py` y `producer/requirements.txt`:**
+* [X] **3.1. Preparar `producer/sample_data.csv`:** Guardar las filas de ejemplo (y ampliar algunas más para tener variedad de fechas, colores y países).
+* [X] **3.2. Programar `producer/generator.py` y `producer/requirements.txt`:**
   * Leer `sample_data.csv` en bucle generando nuevos `tag_id` y fechas.
   * Inyectar errores aleatorios en un porcentaje de mensajes (ej. `click_count` negativo o texto, `date_tag` inválida, país vacío/mal escrito, campo faltante).
   * Enviar los mensajes a Kafka (`tag_events`).
