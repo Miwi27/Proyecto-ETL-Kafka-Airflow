@@ -13,15 +13,15 @@
 ## Fase 2: Modelo de datos en PostgreSQL (`sql/01_init_schemas.sql`)
 *Objetivo: Dejar creados los esquemas y tablas donde aterrizarán los datos crudos, limpios y agregados.*
 
-* [ ] **2.1. Crear esquemas:** `raw`, `clean` y `analytics` dentro de `etl_warehouse`.
-* [ ] **2.2. Definir tablas en `raw`:**
+* [X] **2.1. Crear esquemas:** `raw`, `clean` y `analytics` dentro de `etl_warehouse`.
+* [X] **2.2. Definir tablas en `raw`:**
   * `raw.tag_events` (datos válidos tal como llegan del stream + `ingested_at`).
   * `raw.tag_errors` (payload crudo + `error_reason` + `ingested_at`).
-* [ ] **2.3. Definir tabla en `clean`:**
+* [X] **2.3. Definir tabla en `clean`:**
   * `clean.tag_events` (tipos estrictos: `DATE`, `INT`, `VARCHAR` normalizado, clave primaria o índice único en `tag_id` para evitar duplicados, y `processed_at`).
-* [ ] **2.4. Definir tabla en `analytics`:**
+* [X] **2.4. Definir tabla en `analytics`:**
   * `analytics.daily_tag_metrics` (métricas agregadas por `date_tag`, `country` y `color`: total de eventos, suma de `click_count`, usuarios únicos).
-* [ ] **2.5. Verificación Fase 2:** Conectarte desde VS Code a Postgres y confirmar que existen los 3 esquemas y las 4 tablas.
+* [X] **2.5. Verificación Fase 2:** Conectarte desde VS Code a Postgres y confirmar que existen los 3 esquemas y las 4 tablas.
 
 ---
 
