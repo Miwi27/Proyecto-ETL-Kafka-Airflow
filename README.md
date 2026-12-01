@@ -1,16 +1,18 @@
 # Bosonit-Proyecto-ETL-Kafka-Airflow
 Proyecto de simulación de un flujo ETL para practicar la integración de Kafka y Airflow en un flujo de trabajo simulado.
 
-
 ## Infraestructura actual
-Servicios levantados con Docker Compose:
-- **PostgreSQL** (`etl_postgres`): puerto externo `5433` (interno `5432`).
+Servicios gestionados con Docker Compose:
+- **PostgreSQL** (`etl_postgres`): puerto externo `5433` (interno `5432`), con bases de datos `etl_warehouse` y `airflow_db`.
 - **Kafka** (`etl_kafka` en modo KRaft): puerto externo `29092` (interno `9092`).
 - **Grafana** (`etl_grafana`): disponible en `http://localhost:3000`.
+- **Productor** (`etl_producer`): genera eventos continuos desde el CSV e inyecta errores aleatorios hacia `tag_events`.
+- **Consumidor de ingesta** (`etl_consumer_valid`): valida los mensajes de `tag_events`, inserta los válidos en `raw.tag_events` por lotes y reenvía los inválidos a `tag_errors`.
+- **Consumidor de errores** (`etl_consumer_errors`): lee `tag_errors` y registra los fallos en `raw.tag_errors`.
 
 ### Puesta en marcha
 1. Crea un archivo `.env` en la raíz del proyecto (está ignorado por Git) con estas variables:
-    ```env
+   ```env
    # PostgreSQL
    POSTGRES_USER=<usuario_postgres>
    POSTGRES_PASSWORD=<password_postgres>
@@ -24,16 +26,21 @@ Servicios levantados con Docker Compose:
    KAFKA_TOPIC_EVENTS=tag_events
    KAFKA_TOPIC_ERRORS=tag_errors
 
+   # Simulación e ingesta (opcionales)
+   ERROR_RATE=0.15
+   SLEEP_SECONDS=1.0
+   INGEST_BATCH_SIZE=20
+
    # Grafana
    GRAFANA_USER=<usuario_grafana>
    GRAFANA_PASSWORD=<password_grafana>
    GRAFANA_PORT=3000
    ```
 
-2. Levanta los contenedores:
+2. Levanta la infraestructura base (`postgres`, `kafka`, `grafana`):
    ```bash
-   docker compose up -d
-    ```
+   docker compose up -d postgres kafka grafana
+   ```
 
 ## Modelo de datos en PostgreSQL (`etl_warehouse`)
 
@@ -55,26 +62,53 @@ Los scripts SQL de creación de bases de datos (`sql/00_init_databases.sql`) y e
 cat sql/01_init_schemas.sql | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
 
-## Fase 3: Simulación en tiempo real — Productor (`producer/generator.py`)
+## Fase 3: Simulación en tiempo real, ingesta y dockerización
 
-El productor lee de forma continua `producer/clickstream.csv` (separado por `;`), genera nuevos `tag_id` incrementales y asigna fechas recientes para simular actividad en el stream.
+El flujo de streaming consta de tres componentes:
+1. **Productor (`producer/generator.py`):** lee en bucle el CSV de entrada (`sep=";"`), asigna nuevos `tag_id` incrementales y fechas recientes (`date.today()` menos entre `0` y `6` días), e inyecta errores aleatorios según `ERROR_RATE` (`click_count` negativo o no numérico, `date_tag` inválida, país vacío/no válido o campos omitidos) enviando todo al topic `tag_events` (con clave basada en `country`). Los eventos con `0` clics pasan a `raw` y se filtran en capas posteriores (`click_count > 0` en `clean`).
+2. **Consumidor de ingesta (`consumer_ingest/consumer.py`):** lee de `tag_events` con `enable_auto_commit=False`, valida estructura, tipos básicos y países admitidos, acumula eventos válidos en lotes (`INGEST_BATCH_SIZE`) para insertarlos en `raw.tag_events` y publica los mensajes inválidos en `tag_errors` junto con su `error_reason`. Confirma el offset en Kafka tras persistir en PostgreSQL.
+3. **Consumidor de errores (`consumer_ingest/consumer_errors.py`):** lee de `tag_errors` con su propio grupo de consumidores y guarda cada fallo (`raw_payload` y `error_reason`) en `raw.tag_errors`.
 
-### Comportamiento del productor
-- **Broker y topic:** publica en el topic `tag_events` usando el broker configurado en `KAFKA_BOOTSTRAP_SERVERS` (por defecto `localhost:29092` desde el host o `kafka:9092` dentro de la red Docker), con clave basada en `country`.
-- **Simulación de datos y errores:** en un porcentaje configurable (`ERROR_RATE`, por defecto `0.15`), inyecta anomalías intencionales (`click_count` negativo o no numérico, `date_tag` inválida, país vacío/no válido o campos omitidos) para probar posteriormente la validación y el enrutamiento a errores (`tag_errors`).
-- **Eventos con 0 clics:** se envían al stream de ingesta para que las capas posteriores decidan cómo tratarlos (`raw` vs. regla `click_count > 0` en `clean`).
-
-### Dependencias y ejecución local (`producer/requirements.txt`)
-Se utiliza `kafka-python-ng` por compatibilidad con versiones modernas de Python:
+### Dependencias y ejecución en local
+Se utiliza `kafka-python-ng` por compatibilidad con versiones de Python actuales:
 
 ```bash
 pip install -r .\producer\requirements.txt
+pip install -r .\consumer_ingest\requirements.txt
+```
+
+Para pruebas puntuales desde la terminal (con `postgres` y `kafka` ya levantados):
+
+```powershell
 $env:KAFKA_BOOTSTRAP_SERVERS="localhost:29092"
+$env:POSTGRES_HOST="localhost"
+$env:POSTGRES_PORT="5433"
+
+python .\consumer_ingest\consumer_errors.py
+python .\consumer_ingest\consumer.py
 python .\producer\generator.py
 ```
 
-Variables opcionales soportadas por el script:
-- `SAMPLE_DATA_PATH`: ruta al CSV de entrada (por defecto `producer/clickstream.csv`).
-- `KAFKA_TOPIC_EVENTS`: nombre del topic destino (por defecto `tag_events`).
+Variables opcionales soportadas:
+- `SAMPLE_DATA_PATH`: ruta al CSV de entrada.
+- `KAFKA_TOPIC_EVENTS` / `KAFKA_TOPIC_ERRORS`: nombres de los topics (`tag_events` y `tag_errors`).
+- `KAFKA_INGEST_GROUP_ID` / `KAFKA_ERRORS_GROUP_ID`: grupos de consumidores en Kafka para persistir offsets.
 - `ERROR_RATE`: proporción de mensajes con error inyectado (por defecto `0.15`).
 - `SLEEP_SECONDS`: pausa entre mensajes en segundos (por defecto `1.0`).
+- `INGEST_BATCH_SIZE`: tamaño de lote para insertar en `raw.tag_events` (por defecto `20`).
+
+### Empaquetado con Docker Compose
+Los servicios están empaquetados mediante `producer/Dockerfile` y `consumer_ingest/Dockerfile` (compartido por `consumer_valid` y `consumer_errors` mediante `command`), conectándose dentro de la red Docker a `kafka:9092` y `postgres:5432`:
+
+```powershell
+docker compose up -d --build producer consumer_valid consumer_errors
+docker compose ps
+docker compose logs -f producer consumer_valid consumer_errors
+```
+
+Para detener o reanudar los servicios de simulación/ingesta cuando no estés en prueba continua:
+
+```powershell
+docker compose stop producer consumer_valid consumer_errors
+docker compose start producer consumer_valid consumer_errors
+```
