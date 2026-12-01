@@ -33,7 +33,7 @@
   * Leer `sample_data.csv` en bucle generando nuevos `tag_id` y fechas.
   * Inyectar errores aleatorios en un porcentaje de mensajes (ej. `click_count` negativo o texto, `date_tag` inválida, país vacío/mal escrito, campo faltante).
   * Enviar los mensajes a Kafka (`tag_events`).
-* [ ] **3.3. Programar `consumer_ingest/consumer.py` y `consumer_errors.py` (más `requirements.txt`):**
+* [X] **3.3. Programar `consumer_ingest/consumer.py` y `consumer_errors.py` (más `requirements.txt`):**
   * `consumer.py`: lee de `tag_events`; si el mensaje cumple reglas mínimas de estructura/tipos, lo inserta en `raw.tag_events`; si falla validación básica, lo publica en el topic `tag_errors`.
   * `consumer_errors.py`: lee de `tag_errors` e inserta en `raw.tag_errors` registrando el motivo del fallo.
 * [ ] **3.4. Crear `producer/Dockerfile` y `consumer_ingest/Dockerfile`:** Empaquetar ambos servicios y añadirlos a `docker-compose.yml` (usando la imagen de `consumer_ingest` para lanzar dos contenedores: `consumer_valid` y `consumer_errors`).
