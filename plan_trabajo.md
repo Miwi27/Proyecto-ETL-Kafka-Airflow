@@ -36,8 +36,8 @@
 * [X] **3.3. Programar `consumer_ingest/consumer.py` y `consumer_errors.py` (más `requirements.txt`):**
   * `consumer.py`: lee de `tag_events`; si el mensaje cumple reglas mínimas de estructura/tipos, lo inserta en `raw.tag_events`; si falla validación básica, lo publica en el topic `tag_errors`.
   * `consumer_errors.py`: lee de `tag_errors` e inserta en `raw.tag_errors` registrando el motivo del fallo.
-* [ ] **3.4. Crear `producer/Dockerfile` y `consumer_ingest/Dockerfile`:** Empaquetar ambos servicios y añadirlos a `docker-compose.yml` (usando la imagen de `consumer_ingest` para lanzar dos contenedores: `consumer_valid` y `consumer_errors`).
-* [ ] **3.5. Verificación Fase 3:** Dejar correr el flujo 1–2 minutos y comprobar con SQL que `raw.tag_events` y `raw.tag_errors` reciben registros continuamente.
+* [X] **3.4. Crear `producer/Dockerfile` y `consumer_ingest/Dockerfile`:** Empaquetar ambos servicios y añadirlos a `docker-compose.yml` (usando la imagen de `consumer_ingest` para lanzar dos contenedores: `consumer_valid` y `consumer_errors`).
+* [X] **3.5. Verificación Fase 3:** Dejar correr el flujo 1–2 minutos y comprobar con SQL que `raw.tag_events` y `raw.tag_errors` reciben registros continuamente.
 
 ---
 

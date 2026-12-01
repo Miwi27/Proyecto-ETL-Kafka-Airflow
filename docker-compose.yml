@@ -65,6 +65,71 @@ services:
       - "${GRAFANA_PORT}:3000"
     volumes:
       - grafanadata:/var/lib/grafana
+  
+  producer:
+    build:
+      context: ./producer
+      dockerfile: Dockerfile
+    container_name: etl_producer
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_EVENTS: ${KAFKA_TOPIC_EVENTS:-tag_events}
+      SAMPLE_DATA_PATH: /app/clickstream.csv
+      ERROR_RATE: ${ERROR_RATE:-0.15}
+      SLEEP_SECONDS: ${SLEEP_SECONDS:-1.0}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  consumer_valid:
+    build:
+      context: ./consumer_ingest
+      dockerfile: Dockerfile
+    container_name: etl_consumer_valid
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_EVENTS: ${KAFKA_TOPIC_EVENTS:-tag_events}
+      KAFKA_TOPIC_ERRORS: ${KAFKA_TOPIC_ERRORS:-tag_errors}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-etl_warehouse}
+      POSTGRES_USER: ${POSTGRES_USER:-etl_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-etl_password}
+    command: ["python", "consumer.py"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  consumer_errors:
+    build:
+      context: ./consumer_ingest
+      dockerfile: Dockerfile
+    container_name: etl_consumer_errors
+    env_file:
+      - .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_ERRORS: ${KAFKA_TOPIC_ERRORS:-tag_errors}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-etl_warehouse}
+      POSTGRES_USER: ${POSTGRES_USER:-etl_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-etl_password}
+    command: ["python", "consumer_errors.py"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata:
