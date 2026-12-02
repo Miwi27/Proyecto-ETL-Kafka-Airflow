@@ -7,7 +7,6 @@ Agrupa los registros de `clean.tag_events` por la granularidad del mart (`date_t
 * **`total_events`**: número de eventos limpios (`COUNT(*)`) registrados para esa combinación de fecha, país y color.
 * **`total_clicks`**: suma total de clics (`SUM(click_count)`) acumulados en esos eventos.
 * **`unique_users`**: cantidad de usuarios distintos (`COUNT(DISTINCT user_id)`) que interactuaron en ese grupo.
-* Incluye un filtro incremental comentado (`date_tag >= CURRENT_DATE - INTERVAL '7 days'`) como referencia para cuando se orqueste por ventana de fechas desde Airflow.
 
 ### 2. `INSERT INTO analytics.daily_tag_metrics ... ON CONFLICT ... DO UPDATE`: carga idempotente (`UPSERT`)
 Inserta las métricas agregadas en `analytics.daily_tag_metrics` asignando `updated_at = NOW()` y gestionando los conflictos sobre la clave primaria compuesta `(date_tag, country, color)`:

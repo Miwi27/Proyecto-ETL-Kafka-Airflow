@@ -7,7 +7,7 @@ Obtiene los errores pendientes de procesar desde `raw.tag_errors` (conservando `
 * **`parsed_code`**: extrae el código numérico dentro de `ERROR (<codigo>): ...` usando `SUBSTRING(..., '^ERROR\s*\(([0-9]+)\)\s*:')`. Si el texto no sigue ese patrón o queda vacío, recurre a `'000'` mediante `COALESCE` y `NULLIF`.
 * **`parsed_detail`**: elimina el prefijo `ERROR (<codigo>): ` con `REGEXP_REPLACE` y aplica `TRIM` para dejar solo el mensaje descriptivo. Si no coincide el prefijo, conserva `e.error_reason` como respaldo.
 * **`extracted_tag_id`**: busca `"tag_id": <entero>` en `raw_payload` mediante expresión regular (`~ '"tag_id"\s*:\s*-?[0-9]+'`) y lo convierte a `BIGINT` (`SUBSTRING` con captura `(-?[0-9]+)`). Al operar sobre texto en lugar de forzar `::jsonb`, evita errores de parseo si el JSON llegó roto o incompleto, devolviendo `NULL` cuando no existe un `tag_id` numérico.
-* **Filtro de pendientes e idempotencia previa**: `WHERE NOT EXISTS (...)` evita reprocesar errores que ya estén en `clean.tag_errors` (`c.raw_error_id = e.id`), e incluye un filtro de intervalo temporal comentado (`e.ingested_at >= NOW() - INTERVAL '1 hour'`) para ejecuciones incrementales desde Airflow.
+* **Filtro de pendientes e idempotencia previa**: `WHERE NOT EXISTS (...)` evita reprocesar errores que ya estén en `clean.tag_errors` (`c.raw_error_id = e.id`).
 
 ### 2. `mapped_errors`: asignación de `field_name` y tipado
 Estandariza los tipos de columna y clasifica qué campo originó el problema a partir de `parsed_code`:

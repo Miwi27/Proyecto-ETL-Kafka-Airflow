@@ -36,8 +36,6 @@ WITH parsed_errors AS (
         FROM clean.tag_errors c
         WHERE c.raw_error_id = e.id
     )
-    -- Ejemplo de filtro por intervalo (útil al invocar desde Airflow):
-    -- AND e.ingested_at >= NOW() - INTERVAL '1 hour'
 ),
 mapped_errors AS (
     SELECT

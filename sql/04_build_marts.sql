@@ -11,8 +11,6 @@ WITH aggregated_metrics AS (
         SUM(click_count) AS total_clicks,
         COUNT(DISTINCT user_id) AS unique_users
     FROM clean.tag_events
-    -- Ejemplo de filtro incremental por fechas afectadas (útil en Airflow):
-    -- WHERE date_tag >= CURRENT_DATE - INTERVAL '7 days'
     GROUP BY date_tag, country, color
 )
 INSERT INTO analytics.daily_tag_metrics (

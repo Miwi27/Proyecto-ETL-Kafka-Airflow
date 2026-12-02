@@ -27,8 +27,6 @@ WITH filtered_raw AS (
       AND TRIM(r.country) <> ''
       AND r.color IS NOT NULL
       AND TRIM(r.color) <> ''
-      -- Ejemplo de filtro por intervalo (útil al invocar desde Airflow):
-      -- AND r.ingested_at >= NOW() - INTERVAL '1 hour'
 ),
 typed_and_normalized AS (
     SELECT

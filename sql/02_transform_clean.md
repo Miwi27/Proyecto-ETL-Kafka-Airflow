@@ -8,7 +8,6 @@ Lee desde `raw.tag_events`, recorta espacios en blanco (`TRIM`) en los campos de
 * `click_count > 0` para descartar eventos sin clics o con valores negativos.
 * `date_tag` cumple el patrón `^\d{4}-\d{2}-\d{2}$` tras `TRIM` para verificar el formato `YYYY-MM-DD`.
 * `country` y `color` no son nulos ni cadenas vacías tras `TRIM`.
-* Incluye un filtro temporal comentado (`ingested_at >= NOW() - INTERVAL '1 hour'`) pensado para ejecuciones incrementales desde Airflow.
 
 ### 2. `typed_and_normalized`: tipado y estandarización de valores
 Convierte los campos al tipo definitivo de `clean.tag_events` y unifica formatos:
