@@ -59,13 +59,13 @@
 ## Fase 5: Orquestación con Airflow (`airflow/`)
 *Objetivo: Automatizar la ejecución periódica de las transformaciones y controles de calidad.*
 
-* [ ] **5.1. Añadir Airflow a `docker-compose.yml`:** Configurar `airflow-init`, `airflow-webserver` y `airflow-scheduler` apuntando a `airflow_db` y montando `./airflow/dags`, `./airflow/logs`, `./airflow/config` y `./sql`.
-* [ ] **5.2. Programar `airflow/dags/etl_pipeline.py`:** Crear un DAG programado (por ejemplo cada 10 o 15 minutos) con estas tareas encadenadas:
+* [X] **5.1. Añadir Airflow a `docker-compose.yml`:** Configurar `airflow-init`, `airflow-webserver` y `airflow-scheduler` apuntando a `airflow_db` y montando `./airflow/dags`, `./airflow/logs`, `./airflow/config` y `./sql`.
+* [X] **5.2. Programar `airflow/dags/etl_pipeline.py`:** Crear un DAG programado (por ejemplo cada 10 o 15 minutos) con estas tareas encadenadas:
   1. `check_raw_data` (comprueba si hay datos nuevos en `raw.tag_events`).
   2. `transform_to_clean` (ejecuta `02_transform_clean.sql`).
   3. `build_analytics_marts` (ejecuta `03_build_marts.sql`).
   4. `run_quality_checks` (ejecuta `04_quality_checks.sql` y falla la tarea si alguna regla no se cumple).
-* [ ] **5.3. Verificación Fase 5:** Entrar a la interfaz web de Airflow (`localhost:8080`), activar el DAG, lanzar una ejecución manual y verificar que todas las tareas terminan en verde.
+* [X] **5.3. Verificación Fase 5:** Entrar a la interfaz web de Airflow (`localhost:8080`), activar el DAG, lanzar una ejecución manual y verificar que todas las tareas terminan en verde.
 
 ---
 
