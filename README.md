@@ -9,6 +9,7 @@ Servicios gestionados con Docker Compose:
 - **Productor** (`etl_producer`): genera eventos continuos desde el CSV e inyecta errores aleatorios hacia `tag_events`.
 - **Consumidor de ingesta** (`etl_consumer_valid`): valida los mensajes de `tag_events`, inserta los válidos en `raw.tag_events` por lotes y reenvía los inválidos a `tag_errors`.
 - **Consumidor de errores** (`etl_consumer_errors`): lee `tag_errors` y registra los fallos en `raw.tag_errors`.
+- **Apache Airflow** (`etl_airflow_init`, `etl_airflow_webserver`, `etl_airflow_scheduler`): orquestador en `http://localhost:8080` con `LocalExecutor` apuntando a `airflow_db`.
 
 ### Puesta en marcha
 1. Crea un archivo `.env` en la raíz del proyecto (está ignorado por Git) con estas variables:
@@ -31,15 +32,23 @@ Servicios gestionados con Docker Compose:
    SLEEP_SECONDS=1.0
    INGEST_BATCH_SIZE=20
 
+   # Airflow (opcionales)
+   AIRFLOW_WEBSERVER_PORT=8080
+   AIRFLOW_UID=50000
+   AIRFLOW_ADMIN_USER=<usuario_airflow>
+   AIRFLOW_ADMIN_PASSWORD=<password_airflow>
+   AIRFLOW_ADMIN_EMAIL=admin@example.com
+
    # Grafana
    GRAFANA_USER=<usuario_grafana>
    GRAFANA_PASSWORD=<password_grafana>
    GRAFANA_PORT=3000
    ```
 
-2. Levanta la infraestructura base (`postgres`, `kafka`, `grafana`):
-   ```bash
-   docker compose up -d postgres kafka grafana
+2. Crea las carpetas locales de Airflow y levanta los servicios base (`postgres`, `kafka`, `grafana` y `airflow`):
+   ```powershell
+   New-Item -ItemType Directory -Force -Path .\airflow\dags, .\airflow\logs, .\airflow\config
+   docker compose up -d postgres kafka grafana airflow-init airflow-webserver airflow-scheduler
    ```
 
 ## Modelo de datos en PostgreSQL (`etl_warehouse`)
@@ -62,11 +71,11 @@ Los scripts SQL de creación de bases de datos (`sql/00_init_databases.sql`) y e
 cat sql/01_init_schemas.sql | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
 
-## Fase 3: Simulación en tiempo real, ingesta y dockerización
+## Simulación en tiempo real, ingesta y dockerización
 
 El flujo de streaming consta de tres componentes:
 1. **Productor (`producer/generator.py`):** lee en bucle el CSV de entrada (`sep=";"`), asigna nuevos `tag_id` incrementales y fechas recientes (`date.today()` menos entre `0` y `6` días), e inyecta errores aleatorios según `ERROR_RATE` (`click_count` negativo o no numérico, `date_tag` inválida, país vacío/no válido o campos omitidos) enviando todo al topic `tag_events` (con clave basada en `country`). Los eventos con `0` clics pasan a `raw` y se filtran en capas posteriores (`click_count > 0` en `clean`).
-2. **Consumidor de ingesta (`consumer_ingest/consumer.py`):** lee de `tag_events` con `enable_auto_commit=False`, valida estructura, tipos básicos y países admitidos, acumula eventos válidos en lotes (`INGEST_BATCH_SIZE`) para insertarlos en `raw.tag_events` y publica los mensajes inválidos en `tag_errors` junto con su `error_reason`. Confirma el offset en Kafka tras persistir en PostgreSQL.
+2. **Consumidor de ingesta (`consumer_ingest/consumer.py`):** lee de `tag_events` con `enable_auto_commit=False`, valida estructura, tipos básicos y países admitidos, acumula eventos válidos en lotes (`INGEST_BATCH_SIZE`) para insertarlos en `raw.tag_events` y publica los mensajes inválidos en `tag_errors` con el formato estandarizado `ERROR (<codigo_error>): <mensaje>`. Confirma el offset en Kafka tras persistir en PostgreSQL.
 3. **Consumidor de errores (`consumer_ingest/consumer_errors.py`):** lee de `tag_errors` con su propio grupo de consumidores y guarda cada fallo (`raw_payload` y `error_reason`) en `raw.tag_errors`.
 
 ### Dependencias y ejecución en local
@@ -113,7 +122,7 @@ docker compose stop producer consumer_valid consumer_errors
 docker compose start producer consumer_valid consumer_errors
 ```
 
-## Fase 4: Transformación SQL, agregación analítica y calidad de datos
+## Transformación SQL, agregación analítica y calidad de datos
 
 La capa batch en PostgreSQL (`etl_warehouse`) transforma los datos desde `raw` hacia `clean` y `analytics` mediante scripts SQL idempotentes:
 
@@ -130,3 +139,25 @@ Get-Content .\sql\03_transform_errors.sql -Raw | docker exec -i etl_postgres psq
 Get-Content .\sql\04_build_marts.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 Get-Content .\sql\05_quality_checks.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
+
+## Orquestación con Apache Airflow
+
+El pipeline batch en PostgreSQL (`etl_warehouse`) se orquesta mediante el DAG `etl_tag_events_pipeline` (`airflow/dags/etl_pipeline.py`), definido con TaskFlow API (`@dag`, `@task` y `@task.branch`), montando `./airflow/dags`, `./airflow/logs`, `./airflow/config` y `./sql` en los contenedores de Airflow.
+
+### Flujo de tareas del DAG
+1. **`check_raw_data`**: consulta los conteos actuales de `raw.tag_events` y `raw.tag_errors` mediante `_run_psql` y falla si `raw.tag_events` no tiene registros.
+2. **Limpieza en paralelo (`transform_clean_events` y `transform_clean_errors`)**: ejecutan en paralelo `sql/02_transform_clean.sql` y `sql/03_transform_errors.sql`, devolviendo el estado y detalle de cada ejecución.
+3. **Bifurcación condicional (`evaluate_clean_results` con `@task.branch`)**: evalúa si ambas limpiezas finalizaron correctamente:
+   - Si todo fue bien, continúa por la rama normal hacia **`build_analytics_marts`** (`sql/04_build_marts.sql`) y después **`run_quality_checks`** (`sql/05_quality_checks.sql`, que lanza excepción si falla alguna regla).
+   - Si hubo algún fallo en la limpieza de eventos o de errores, deriva hacia **`alert_clean_failure`** para registrar el aviso y el detalle del problema.
+
+### Arranque y comprobación del DAG
+```powershell
+docker compose up -d airflow-init airflow-webserver airflow-scheduler
+docker compose exec airflow-scheduler airflow dags list
+docker compose exec airflow-scheduler airflow dags list-import-errors
+docker compose exec airflow-scheduler airflow dags unpause etl_tag_events_pipeline
+docker compose exec airflow-scheduler airflow dags trigger etl_tag_events_pipeline
+```
+
+La interfaz web de Airflow queda disponible en `http://localhost:8080`.
