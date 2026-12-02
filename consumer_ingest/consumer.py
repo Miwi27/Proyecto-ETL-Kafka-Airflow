@@ -70,18 +70,26 @@ def build_error_producer() -> KafkaProducer:
   )
 
 
+def format_error(code: int, message: str) -> str:
+  return f"ERROR ({code}): {message}"
+
+
 def validate_event(raw_text: str) -> tuple[bool, dict | None, str | None]:
   try:
     data = json.loads(raw_text)
   except json.JSONDecodeError as exc:
-    return False, None, f"JSON inválido: {exc}"
+    return False, None, format_error(400, f"JSON inválido: {exc}")
 
   if not isinstance(data, dict):
-    return False, None, "El mensaje no es un objeto JSON"
+    return False, None, format_error(400, "El mensaje no es un objeto JSON")
 
   for field in REQUIRED_FIELDS:
     if field not in data or data[field] is None:
-      return False, None, f"Campo obligatorio faltante o nulo: {field}"
+      return (
+          False,
+          None,
+          format_error(401, f"Campo obligatorio faltante o nulo: {field}"),
+      )
 
   try:
     tag_id = int(data["tag_id"])
@@ -89,31 +97,51 @@ def validate_event(raw_text: str) -> tuple[bool, dict | None, str | None]:
     product_id = int(data["product_id"])
     user_id = int(data["user_id"])
   except (ValueError, TypeError):
-    return False, None, "IDs no numéricos o inválidos"
+    return False, None, format_error(402, "IDs no numéricos o inválidos")
 
   if isinstance(data["click_count"], bool):
-    return False, None, "click_count no puede ser booleano"
+    return (
+        False,
+        None,
+        format_error(403, "click_count no puede ser booleano"),
+    )
   try:
     click_count = int(data["click_count"])
   except (ValueError, TypeError):
-    return False, None, f"click_count no numérico: {data['click_count']}"
+    return (
+        False,
+        None,
+        format_error(403, f"click_count no numérico: {data['click_count']}"),
+    )
 
   if click_count < 0:
-    return False, None, f"click_count negativo: {click_count}"
+    return (
+        False,
+        None,
+        format_error(404, f"click_count negativo: {click_count}"),
+    )
 
   date_str = str(data["date_tag"]).strip()
   try:
     parsed_date = datetime.strptime(date_str, "%Y-%m-%d").date().isoformat()
   except ValueError:
-    return False, None, f"date_tag inválida: {data['date_tag']}"
+    return (
+        False,
+        None,
+        format_error(405, f"date_tag inválida: {data['date_tag']}"),
+    )
 
   country = str(data["country"]).strip()
   if not country or country not in VALID_COUNTRIES:
-    return False, None, f"País inválido o vacío: '{data['country']}'"
+    return (
+        False,
+        None,
+        format_error(406, f"País inválido o vacío: '{data['country']}'"),
+    )
 
   color = str(data["color"]).strip()
   if not color:
-    return False, None, "color vacío"
+    return False, None, format_error(407, "color vacío")
 
   normalized = {
       "tag_id": tag_id,
