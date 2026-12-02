@@ -1,18 +1,18 @@
 # Bosonit-Proyecto-ETL-Kafka-Airflow
-Proyecto de simulación de un flujo ETL para practicar la integración de Kafka y Airflow en un flujo de trabajo simulado.
+Proyecto de simulación de un flujo ETL completo (streaming + batch + orquestación + visualización) combinando Apache Kafka, PostgreSQL, Apache Airflow y Grafana mediante Docker Compose.
 
 ## Infraestructura actual
 Servicios gestionados con Docker Compose:
-- **PostgreSQL** (`etl_postgres`): puerto externo `5433` (interno `5432`), con bases de datos `etl_warehouse` y `airflow_db`.
+- **PostgreSQL** (`etl_postgres`): puerto externo `5433` (interno `5432`), con bases de datos `etl_warehouse` y `airflow_db` y persistencia en volumen `pgdata`.
 - **Kafka** (`etl_kafka` en modo KRaft): puerto externo `29092` (interno `9092`).
-- **Grafana** (`etl_grafana`): disponible en `http://localhost:3000`.
+- **Grafana** (`etl_grafana`): disponible en `http://localhost:3000` con persistencia en volumen `grafanadata`.
 - **Productor** (`etl_producer`): genera eventos continuos desde el CSV e inyecta errores aleatorios hacia `tag_events`.
 - **Consumidor de ingesta** (`etl_consumer_valid`): valida los mensajes de `tag_events`, inserta los válidos en `raw.tag_events` por lotes y reenvía los inválidos a `tag_errors`.
 - **Consumidor de errores** (`etl_consumer_errors`): lee `tag_errors` y registra los fallos en `raw.tag_errors`.
 - **Apache Airflow** (`etl_airflow_init`, `etl_airflow_webserver`, `etl_airflow_scheduler`): orquestador en `http://localhost:8080` con `LocalExecutor` apuntando a `airflow_db`.
 
 ### Puesta en marcha
-1. Crea un archivo `.env` en la raíz del proyecto (está ignorado por Git) con estas variables:
+1. Crea un archivo `.env` en la raíz del proyecto (ignorado por Git; puedes partir de `.env.example`) con estas variables:
    ```env
    # PostgreSQL
    POSTGRES_USER=<usuario_postgres>
@@ -59,7 +59,7 @@ La base de datos está organizada en tres esquemas para separar la ingesta cruda
   - `raw.tag_events`: almacena los eventos recibidos del stream tras la validación básica (`tag_id`, `post_id`, `product_id`, `user_id`, `date_tag`, `color`, `click_count`, `country` e `ingested_at`).
   - `raw.tag_errors`: registra los mensajes descartados o malformados junto con el motivo del fallo (`raw_payload`, `error_reason` e `ingested_at`).
 - **`clean` (Capa limpia y tipada):**
-  - `clean.tag_events`: datos normalizados con clave primaria propia (`id`), índice sobre `tag_id` para optimizar consultas (permitiendo múltiples interacciones sobre un mismo tag), tipos estrictos (`date_tag` como `DATE`) y regla `click_count > 0`.
+  - `clean.tag_events`: datos normalizados con clave primaria propia (`id`), índice B-Tree sobre `tag_id` para optimizar consultas, tipos estrictos (`date_tag` como `DATE`) y regla `click_count > 0`.
   - `clean.tag_errors`: logs de error estructurados y vinculados a `raw.tag_errors` (`raw_error_id`, `tag_id`, `error_code`, `field_name`, `error_detail`, `raw_ingested_at` y `processed_at`).
 - **`analytics` (Capa analítica):**
   - `analytics.daily_tag_metrics`: tabla agregada por `(date_tag, country, color)` con `total_events`, `total_clicks`, `unique_users` y `updated_at` para alimentar los paneles de Grafana.
@@ -71,7 +71,7 @@ Los scripts SQL de creación de bases de datos (`sql/00_init_databases.sql`) y e
 cat sql/01_init_schemas.sql | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
 
-## Simulación en tiempo real, ingesta y dockerización
+## Fase 3: Simulación en tiempo real, ingesta y dockerización
 
 El flujo de streaming consta de tres componentes:
 1. **Productor (`producer/generator.py`):** lee en bucle el CSV de entrada (`sep=";"`), asigna nuevos `tag_id` incrementales y fechas recientes (`date.today()` menos entre `0` y `6` días), e inyecta errores aleatorios según `ERROR_RATE` (`click_count` negativo o no numérico, `date_tag` inválida, país vacío/no válido o campos omitidos) enviando todo al topic `tag_events` (con clave basada en `country`). Los eventos con `0` clics pasan a `raw` y se filtran en capas posteriores (`click_count > 0` en `clean`).
@@ -122,7 +122,7 @@ docker compose stop producer consumer_valid consumer_errors
 docker compose start producer consumer_valid consumer_errors
 ```
 
-## Transformación SQL, agregación analítica y calidad de datos
+## Fase 4: Transformación SQL, agregación analítica y calidad de datos
 
 La capa batch en PostgreSQL (`etl_warehouse`) transforma los datos desde `raw` hacia `clean` y `analytics` mediante scripts SQL idempotentes:
 
@@ -140,7 +140,7 @@ Get-Content .\sql\04_build_marts.sql -Raw | docker exec -i etl_postgres psql -U 
 Get-Content .\sql\05_quality_checks.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
 ```
 
-## Orquestación con Apache Airflow
+## Fase 5: Orquestación con Apache Airflow
 
 El pipeline batch en PostgreSQL (`etl_warehouse`) se orquesta mediante el DAG `etl_tag_events_pipeline` (`airflow/dags/etl_pipeline.py`), definido con TaskFlow API (`@dag`, `@task` y `@task.branch`), montando `./airflow/dags`, `./airflow/logs`, `./airflow/config` y `./sql` en los contenedores de Airflow.
 
@@ -161,3 +161,29 @@ docker compose exec airflow-scheduler airflow dags trigger etl_tag_events_pipeli
 ```
 
 La interfaz web de Airflow queda disponible en `http://localhost:8080`.
+
+## Fase 6: Visualización y monitoreo con Grafana
+
+La capa de explotación visual se implementa en Grafana (`http://localhost:3000`), conectado a `etl_warehouse` y con persistencia configurada en el volumen Docker `grafanadata` (`/var/lib/grafana`).
+
+### Conexión al Data Source PostgreSQL
+1. Acceder a `http://localhost:3000` con las credenciales `GRAFANA_USER` y `GRAFANA_PASSWORD` del `.env`.
+2. Configurar un Data Source de tipo **PostgreSQL** en **Connections → Data sources**:
+   - **Host:** `postgres:5432`
+   - **Database:** `etl_warehouse`
+   - **User / Password:** `POSTGRES_USER` / `POSTGRES_PASSWORD`
+   - **TLS/SSL Mode:** `disable`
+
+### Estructura del dashboard (`Proyecto_ETL`)
+Todos los paneles están vinculados al selector global de rango temporal (`$__timeFilter`) de Grafana:
+- **KPIs superiores:**
+  - **Total de eventos limpios** (`clean.tag_events`).
+  - **Total de clics** (`analytics.daily_tag_metrics`).
+  - **Porcentaje de error** (`raw.tag_errors` frente al total observado entre eventos limpios y errores).
+- **Evolución temporal de los eventos (`Time series`):** comparativa diaria de `clics_dia` (`analytics.daily_tag_metrics`) frente a `total_errores` (`raw.tag_errors`).
+- **Distribución de errores por tipo (`Pie chart` / donut):** desglose por código de error (`error_code`: `401`–`407`) desde `clean.tag_errors`, mostrando conteo y porcentaje.
+- **Clicks totales por países (`Bar gauge`):** ranking de clics acumulados por `country` desde `analytics.daily_tag_metrics`.
+- **Clicks totales por color (`Bar chart`):** distribución de clics por `color` desde `analytics.daily_tag_metrics` con asignación personalizada de color por serie mediante *Overrides*.
+
+### Respaldo del dashboard
+Además de persistir automáticamente en el volumen `grafanadata` (evitando `docker compose down -v` para conservar los datos), el dashboard puede exportarse en formato JSON desde **Share → Export → Save to file** para versionarlo en el repositorio (por ejemplo, en `grafana/dashboards/`).

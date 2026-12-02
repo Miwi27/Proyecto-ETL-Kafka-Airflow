@@ -72,11 +72,11 @@
 ## Fase 6: Visualización en Grafana y Documentación
 *Objetivo: Exponer los resultados en un dashboard y dejar el proyecto listo para enseñar.*
 
-* [ ] **6.1. Conectar Grafana a PostgreSQL:** Añadir el datasource hacia `etl_warehouse` en `localhost:3000`.
-* [ ] **6.2. Crear el dashboard con paneles clave:**
+* [X] **6.1. Conectar Grafana a PostgreSQL:** Añadir el datasource hacia `etl_warehouse` en `localhost:3000`.
+* [X] **6.2. Crear el dashboard con paneles clave:**
   * KPIs superiores: total eventos limpios, total errores capturados (% de error), total de clics.
   * Gráfico de barras: clics por `country` y `color` (desde `analytics.daily_tag_metrics`).
   * Serie temporal: evolución de clics por `date_tag`.
   * Tabla/gráfico de monitoreo: top motivos de error desde `raw.tag_errors`.
-* [ ] **6.3. Guardar configuración de Grafana:** Crear carpeta `grafana/` y exportar el JSON del dashboard para que quede versionado en el repo.
-* [ ] **6.4. Completar `README.md`:** Documentar la arquitectura del flujo, instrucciones de arranque (`docker compose up`), decisiones técnicas y capturas del DAG en Airflow y del dashboard en Grafana.
+* [X] **6.3. Guardar configuración de Grafana:** Crear carpeta `grafana/` y exportar el JSON del dashboard para que quede versionado en el repo.
+* [X] **6.4. Completar `README.md`:** Documentar la arquitectura del flujo, instrucciones de arranque (`docker compose up`), decisiones técnicas y capturas del DAG en Airflow y del dashboard en Grafana.
