@@ -112,3 +112,21 @@ Para detener o reanudar los servicios de simulación/ingesta cuando no estés en
 docker compose stop producer consumer_valid consumer_errors
 docker compose start producer consumer_valid consumer_errors
 ```
+
+## Fase 4: Transformación SQL, agregación analítica y calidad de datos
+
+La capa batch en PostgreSQL (`etl_warehouse`) transforma los datos desde `raw` hacia `clean` y `analytics` mediante scripts SQL idempotentes:
+
+1. **Limpieza de eventos (`sql/02_transform_clean.sql`):** filtra registros inválidos o con `click_count <= 0`, valida formato de fecha, normaliza `country` y `color`, deduplica dentro del lote e inserta de forma idempotente en `clean.tag_events`.
+2. **Limpieza y parseo de errores (`sql/03_transform_errors.sql`):** lee `raw.tag_errors`, separa el código numérico (`error_code`) y el detalle (`error_detail`) desde `ERROR (<codigo>): <mensaje>`, extrae `tag_id` de forma segura sin romper ante JSON malformados, identifica `field_name` y carga de forma idempotente en `clean.tag_errors`.
+3. **Agregación analítica (`sql/04_build_marts.sql`):** calcula `total_events`, `total_clicks` y `unique_users` agrupados por `(date_tag, country, color)` y hace `UPSERT` (`ON CONFLICT ... DO UPDATE`) en `analytics.daily_tag_metrics`.
+4. **Controles de calidad (`sql/05_quality_checks.sql`):** ejecuta validaciones mediante un bloque PL/pgSQL (`DO $$ ... END $$;`) comprobando `click_count > 0`, campos obligatorios, ausencia de fechas futuras, formato de códigos de error, coherencia de totales entre `clean.tag_events` y `analytics.daily_tag_metrics`, y métricas positivas; lanza excepción si falla alguna regla.
+
+### Ejecución manual de la Fase 4
+
+```powershell
+Get-Content .\sql\02_transform_clean.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
+Get-Content .\sql\03_transform_errors.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
+Get-Content .\sql\04_build_marts.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
+Get-Content .\sql\05_quality_checks.sql -Raw | docker exec -i etl_postgres psql -U <usuario_postgres> -d etl_warehouse
+```
