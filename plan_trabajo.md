@@ -44,11 +44,11 @@
 ## Fase 4: Transformación SQL y Reglas de Calidad (`sql/`)
 *Objetivo: Construir la lógica ETL batch que limpia, agrega y valida los datos.*
 
-* [ ] **4.1. Escribir `sql/02_transform_clean.sql`:**
+* [X] **4.1. Escribir `sql/02_transform_clean.sql`:**
   * Leer desde `raw.tag_events` los registros pendientes o del intervalo correspondiente.
   * Normalizar `country` (unificar variantes a código o nombre estándar) y `color` (capitalización uniforme).
   * Deduplicar e insertar en `clean.tag_events` de forma **idempotente** (`ON CONFLICT (tag_id) DO UPDATE`).
-* [ ] **4.2. Escribir `sql/03_build_marts.sql`:**
+* [X] **4.2. Escribir `sql/03_build_marts.sql`:**
   * Recalcular `analytics.daily_tag_metrics` a partir de `clean.tag_events` usando `INSERT ... ON CONFLICT ... DO UPDATE`.
 * [ ] **4.3. Escribir `sql/04_quality_checks.sql`:**
   * Consultas de control: verificar que no haya nulos en campos críticos, que `click_count >= 0` en `clean.tag_events` y que la tabla `clean` tenga registros recientes.
