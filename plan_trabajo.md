@@ -47,7 +47,7 @@
 * [ ] **4.1. Escribir `sql/02_transform_clean.sql`:**
   * Leer desde `raw.tag_events` los registros pendientes o del intervalo correspondiente.
   * Normalizar `country` (unificar variantes a código o nombre estándar) y `color` (capitalización uniforme).
-  * Deduplicar por `tag_id` e insertar en `clean.tag_events` de forma **idempotente** (`ON CONFLICT (tag_id) DO UPDATE`).
+  * Deduplicar e insertar en `clean.tag_events` de forma **idempotente** (`ON CONFLICT (tag_id) DO UPDATE`).
 * [ ] **4.2. Escribir `sql/03_build_marts.sql`:**
   * Recalcular `analytics.daily_tag_metrics` a partir de `clean.tag_events` usando `INSERT ... ON CONFLICT ... DO UPDATE`.
 * [ ] **4.3. Escribir `sql/04_quality_checks.sql`:**
