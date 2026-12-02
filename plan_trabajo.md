@@ -50,9 +50,9 @@
   * Deduplicar e insertar en `clean.tag_events` de forma **idempotente** (`ON CONFLICT (tag_id) DO UPDATE`).
 * [X] **4.2. Escribir `sql/03_build_marts.sql`:**
   * Recalcular `analytics.daily_tag_metrics` a partir de `clean.tag_events` usando `INSERT ... ON CONFLICT ... DO UPDATE`.
-* [ ] **4.3. Escribir `sql/04_quality_checks.sql`:**
+* [X] **4.3. Escribir `sql/04_quality_checks.sql`:**
   * Consultas de control: verificar que no haya nulos en campos críticos, que `click_count >= 0` en `clean.tag_events` y que la tabla `clean` tenga registros recientes.
-* [ ] **4.4. Verificación Fase 4:** Ejecutar los tres scripts SQL manualmente dos veces seguidas y comprobar que `clean` y `analytics` tienen datos limpios y **no se duplican filas**.
+* [X] **4.4. Verificación Fase 4:** Ejecutar los tres scripts SQL manualmente dos veces seguidas y comprobar que `clean` y `analytics` tienen datos limpios y **no se duplican filas**.
 
 ---
 
