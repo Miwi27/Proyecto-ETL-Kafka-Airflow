@@ -1,4 +1,4 @@
-# Bosonit-Proyecto-ETL-Kafka-Airflow
+# Proyecto-ETL-Kafka-Airflow
 Proyecto de simulación de un flujo ETL completo (streaming + batch + orquestación + visualización) combinando Apache Kafka, PostgreSQL, Apache Airflow y Grafana mediante Docker Compose.
 
 ## Infraestructura actual
